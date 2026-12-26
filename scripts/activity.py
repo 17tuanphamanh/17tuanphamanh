@@ -110,70 +110,88 @@ def fetch_mix():
 
 def render_mix(counts, theme, mobile=False):
     p = THEMES[theme]
-    w, h = (432, 478) if mobile else (W, 348)
-    cx, cy, radius = (216, 184, 85) if mobile else (242, 197, 95)
+    w, h = (432, 206) if mobile else (W, 180)
+    cx, cy, radius = (116, 125, 43) if mobile else (427, 90, 49)
     total = sum(counts.values())
     labels = list(MIX_FIELDS)
     ratios = [counts[label] / total if total else 0 for label in labels]
     directions = [(-1, 0), (0, -1), (1, 0), (0, 1)]
+
     def point(i, fraction):
         dx, dy = directions[i]
-        return (cx + dx * radius * fraction, cy + dy * radius * fraction)
+        return cx + dx * radius * fraction, cy + dy * radius * fraction
+
     def polygon(fractions):
         return " ".join(f"{x:.2f},{y:.2f}" for i, fraction in enumerate(fractions)
                         for x, y in [point(i, fraction)])
+
     css = font_face() + (
-        f'.title{{font:600 {22 if mobile else 25}px "SG",sans-serif;fill:{p["ink"]}}}'
-        f'.body{{font:400 {12 if mobile else 14}px "IN",sans-serif;fill:{p["ink2"]}}}'
-        f'.axis{{font:400 {12 if mobile else 13}px "IN",sans-serif;fill:{p["ink2"]}}}'
-        f'.amount{{font:600 {17 if mobile else 19}px "SG",sans-serif;fill:{p["ink"]}}}'
+        f'.title{{font:600 {20 if mobile else 24}px "SG",sans-serif;letter-spacing:-.4px;fill:{p["ink"]}}}'
+        f'.body{{font:400 {11 if mobile else 13}px "IN",sans-serif;fill:{p["ink2"]}}}'
+        f'.axis{{font:400 {10.5 if mobile else 11.5}px "IN",sans-serif;fill:{p["ink2"]}}}'
+        f'.amount{{font:600 {15 if mobile else 23}px "SG",sans-serif;fill:{p["ink"]}}}'
         f'.sub{{font:400 {11 if mobile else 12}px "IN",sans-serif;fill:{p["ink3"]}}}'
+        f'.count{{font:400 {10.5 if mobile else 12}px "IN",sans-serif;fill:{p["ink3"]}}}'
     )
     name = "Contribution mix: public repository activity in the past year"
     description = "; ".join(f'{label}: {counts[label]} ({ratio:.1%})' for label, ratio in zip(labels, ratios))
     s = [
-        f'<rect x=".5" y=".5" width="{w-1}" height="{h-1}" rx="22" fill="{p["card"]}" stroke="{p["line"]}" stroke-opacity="{p["line_op"]}"/>',
-        f'<text x="24" y="35" class="title">Contribution mix</text>',
-        f'<text x="24" y="57" class="sub">Public repository activity · past year</text>',
+        f'<rect x=".5" y=".5" width="{w-1}" height="{h-1}" rx="18" fill="{p["card"]}" stroke="{p["line"]}" stroke-opacity="{p["line_op"]}"/>',
+        f'<text x="{18 if mobile else 24}" y="{28 if mobile else 56}" class="title">Contribution mix</text>',
     ]
+    if mobile:
+        s.append('<text x="18" y="46" class="sub">Public activity · past year · updated daily</text>')
+        s.append(f'<line x1="221" x2="221" y1="61" y2="188" stroke="{p["line"]}" stroke-opacity="{p["line_op"]}"/>')
+    else:
+        s.append('<text x="24" y="82" class="body">Public activity · past year</text>')
+        s.append(f'<circle cx="29" cy="130" r="4" fill="{p["snake"]}"/>')
+        s.append('<text x="40" y="134" class="sub">GitHub · updated daily</text>')
+        s.append(f'<line x1="556" x2="556" y1="24" y2="156" stroke="{p["line"]}" stroke-opacity="{p["line_op"]}"/>')
+    # Light mesh, real percentages on a 0–100% scale.
+    s.append(f'<polygon points="{polygon([1]*4)}" fill="{p["snake"]}" fill-opacity=".035"/>')
     for fraction in (0.25, 0.5, 0.75, 1):
         s.append(f'<polygon points="{polygon([fraction]*4)}" fill="none" stroke="{p["line"]}" stroke-opacity="{p["line_op"]}"/>')
     for i in range(4):
         x, yy = point(i, 1)
-        s.append(f'<line x1="{cx}" y1="{cy}" x2="{x}" y2="{yy}" stroke="{p["snake"]}" stroke-opacity=".55" stroke-width="1.5"/>')
-    s.append(f'<polygon points="{polygon(ratios)}" fill="{p["snake"]}" fill-opacity=".23" stroke="{p["snake"]}" stroke-width="2" stroke-linejoin="round"/>')
+        s.append(f'<line x1="{cx}" y1="{cy}" x2="{x}" y2="{yy}" stroke="{p["snake"]}" stroke-opacity=".46" stroke-width="1.2"/>')
+    s.append(f'<polygon points="{polygon(ratios)}" fill="{p["snake"]}" fill-opacity=".24" stroke="{p["snake"]}" stroke-width="2" stroke-linejoin="round"/>')
     for i, fraction in enumerate(ratios):
         x, yy = point(i, fraction)
-        s.append(f'<circle cx="{x}" cy="{yy}" r="3.5" fill="{p["card"]}" stroke="{p["snake"]}" stroke-width="2"/>')
+        s.append(f'<circle cx="{x}" cy="{yy}" r="2.8" fill="{p["card"]}" stroke="{p["snake"]}" stroke-width="1.5"/>')
     for i, label in enumerate(labels):
         x, yy = point(i, 1)
         if i == 0:
-            x -= 11
-            yy += 4
+            x -= 7
+            yy += 3
             anchor = "end"
         elif i == 1:
-            yy -= 11
+            yy -= 8
             anchor = "middle"
         elif i == 2:
-            x += 11
-            yy += 4
+            x += 7
+            yy += 3
             anchor = "start"
         else:
-            yy += 18
+            yy += 13
             anchor = "middle"
         s.append(f'<text x="{x}" y="{yy}" text-anchor="{anchor}" class="axis">{label}</text>')
-    left, right, top, row = (24, 408, 322, 33) if mobile else (520, 920, 111, 48)
-    if not mobile:
-        s.append(f'<line x1="478" x2="478" y1="82" y2="314" stroke="{p["line"]}" stroke-opacity="{p["line_op"]}"/>')
-    else:
-        s.append(f'<line x1="24" x2="408" y1="302" y2="302" stroke="{p["line"]}" stroke-opacity="{p["line_op"]}"/>')
-    for i, label in enumerate(labels):
-        yy = top + row * i
-        s.append(f'<circle cx="{left+5}" cy="{yy-5}" r="4" fill="{p["snake"]}" opacity="{1 if counts[label] else .3}"/>')
-        s.append(f'<text x="{left+18}" y="{yy}" class="body">{label}</text>')
-        s.append(f'<text x="{right-76}" y="{yy}" text-anchor="end" class="body">{counts[label]:,}</text>')
-        s.append(f'<text x="{right}" y="{yy}" text-anchor="end" class="amount">{ratios[i]:.1%}</text>')
-    s.append(f'<text x="{left}" y="{h-14 if mobile else 326}" class="sub">Source: GitHub contributions · refreshed daily</text>')
+    # Keep all four numbers visible; larger categories appear first.
+    for pos, i in enumerate((0, 3, 2, 1)):
+        label = labels[i]
+        if mobile:
+            yy = 78 + pos * 34
+            s.append(f'<text x="234" y="{yy}" class="body">{label}</text>')
+            s.append(f'<text x="414" y="{yy}" text-anchor="end" class="amount">{ratios[i]:.1%}</text>')
+            s.append(f'<text x="414" y="{yy+13}" text-anchor="end" class="count">{counts[label]:,}</text>')
+        else:
+            x = 578 + (pos % 2) * 182
+            yy = 39 + (pos // 2) * 74
+            s.append(f'<text x="{x}" y="{yy}" class="body">{label}</text>')
+            s.append(f'<text x="{x}" y="{yy+29}" class="amount">{ratios[i]:.1%}</text>')
+            s.append(f'<text x="{x+156}" y="{yy+27}" text-anchor="end" class="count">{counts[label]:,}</text>')
+            s.append(f'<rect x="{x}" y="{yy+39}" width="156" height="3" rx="1.5" fill="{p["track"]}"/>')
+            if ratios[i]:
+                s.append(f'<rect x="{x}" y="{yy+39}" width="{156*ratios[i]:.2f}" height="3" rx="1.5" fill="{p["snake"]}"/>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-label="{esc(name + ". " + description)}">'
             f'<title>{esc(name)}</title><desc>{esc(description)}</desc><style>{css}</style>{"".join(s)}</svg>')
 
