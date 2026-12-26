@@ -80,6 +80,104 @@ def fetch():
                 year=user["contributionsCollection"]["contributionCalendar"]["totalContributions"])
 
 
+
+# Use the same contribution categories as GitHub's activity overview.
+# Only public repository counts are included; never publish private-repo details.
+MIX_FIELDS = {
+    "Commits": "commitContributionsByRepository",
+    "Code reviews": "pullRequestReviewContributionsByRepository",
+    "Issues": "issueContributionsByRepository",
+    "Pull requests": "pullRequestContributionsByRepository",
+}
+
+
+def fetch_mix():
+    fields = " ".join(
+        f"{field}(maxRepositories:100){{repository{{isPrivate}} contributions{{totalCount}}}}"
+        for field in MIX_FIELDS.values()
+    )
+    query = "query($login:String!){user(login:$login){contributionsCollection{" + fields + "}}}"
+    result = api("https://api.github.com/graphql", {"query": query, "variables": {"login": LOGIN}})
+    if result.get("errors"):
+        raise RuntimeError("Cannot retrieve the contribution breakdown")
+    collection = result["data"]["user"]["contributionsCollection"]
+    return {
+        label: sum(r["contributions"]["totalCount"] for r in collection[field]
+                   if not r["repository"]["isPrivate"])
+        for label, field in MIX_FIELDS.items()
+    }
+
+
+def render_mix(counts, theme, mobile=False):
+    p = THEMES[theme]
+    w, h = (432, 478) if mobile else (W, 348)
+    cx, cy, radius = (216, 184, 85) if mobile else (242, 197, 95)
+    total = sum(counts.values())
+    labels = list(MIX_FIELDS)
+    ratios = [counts[label] / total if total else 0 for label in labels]
+    directions = [(-1, 0), (0, -1), (1, 0), (0, 1)]
+    def point(i, fraction):
+        dx, dy = directions[i]
+        return (cx + dx * radius * fraction, cy + dy * radius * fraction)
+    def polygon(fractions):
+        return " ".join(f"{x:.2f},{y:.2f}" for i, fraction in enumerate(fractions)
+                        for x, y in [point(i, fraction)])
+    css = font_face() + (
+        f'.title{{font:600 {22 if mobile else 25}px "SG",sans-serif;fill:{p["ink"]}}}'
+        f'.body{{font:400 {12 if mobile else 14}px "IN",sans-serif;fill:{p["ink2"]}}}'
+        f'.axis{{font:400 {12 if mobile else 13}px "IN",sans-serif;fill:{p["ink2"]}}}'
+        f'.amount{{font:600 {17 if mobile else 19}px "SG",sans-serif;fill:{p["ink"]}}}'
+        f'.sub{{font:400 {11 if mobile else 12}px "IN",sans-serif;fill:{p["ink3"]}}}'
+    )
+    name = "Contribution mix: public repository activity in the past year"
+    description = "; ".join(f'{label}: {counts[label]} ({ratio:.1%})' for label, ratio in zip(labels, ratios))
+    s = [
+        f'<rect x=".5" y=".5" width="{w-1}" height="{h-1}" rx="22" fill="{p["card"]}" stroke="{p["line"]}" stroke-opacity="{p["line_op"]}"/>',
+        f'<text x="24" y="35" class="title">Contribution mix</text>',
+        f'<text x="24" y="57" class="sub">Public repository activity · past year</text>',
+    ]
+    for fraction in (0.25, 0.5, 0.75, 1):
+        s.append(f'<polygon points="{polygon([fraction]*4)}" fill="none" stroke="{p["line"]}" stroke-opacity="{p["line_op"]}"/>')
+    for i in range(4):
+        x, yy = point(i, 1)
+        s.append(f'<line x1="{cx}" y1="{cy}" x2="{x}" y2="{yy}" stroke="{p["snake"]}" stroke-opacity=".55" stroke-width="1.5"/>')
+    s.append(f'<polygon points="{polygon(ratios)}" fill="{p["snake"]}" fill-opacity=".23" stroke="{p["snake"]}" stroke-width="2" stroke-linejoin="round"/>')
+    for i, fraction in enumerate(ratios):
+        x, yy = point(i, fraction)
+        s.append(f'<circle cx="{x}" cy="{yy}" r="3.5" fill="{p["card"]}" stroke="{p["snake"]}" stroke-width="2"/>')
+    for i, label in enumerate(labels):
+        x, yy = point(i, 1)
+        if i == 0:
+            x -= 11
+            yy += 4
+            anchor = "end"
+        elif i == 1:
+            yy -= 11
+            anchor = "middle"
+        elif i == 2:
+            x += 11
+            yy += 4
+            anchor = "start"
+        else:
+            yy += 18
+            anchor = "middle"
+        s.append(f'<text x="{x}" y="{yy}" text-anchor="{anchor}" class="axis">{label}</text>')
+    left, right, top, row = (24, 408, 322, 33) if mobile else (520, 920, 111, 48)
+    if not mobile:
+        s.append(f'<line x1="478" x2="478" y1="82" y2="314" stroke="{p["line"]}" stroke-opacity="{p["line_op"]}"/>')
+    else:
+        s.append(f'<line x1="24" x2="408" y1="302" y2="302" stroke="{p["line"]}" stroke-opacity="{p["line_op"]}"/>')
+    for i, label in enumerate(labels):
+        yy = top + row * i
+        s.append(f'<circle cx="{left+5}" cy="{yy-5}" r="4" fill="{p["snake"]}" opacity="{1 if counts[label] else .3}"/>')
+        s.append(f'<text x="{left+18}" y="{yy}" class="body">{label}</text>')
+        s.append(f'<text x="{right-76}" y="{yy}" text-anchor="end" class="body">{counts[label]:,}</text>')
+        s.append(f'<text x="{right}" y="{yy}" text-anchor="end" class="amount">{ratios[i]:.1%}</text>')
+    s.append(f'<text x="{left}" y="{h-14 if mobile else 326}" class="sub">Source: GitHub contributions · refreshed daily</text>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-label="{esc(name + ". " + description)}">'
+            f'<title>{esc(name)}</title><desc>{esc(description)}</desc><style>{css}</style>{"".join(s)}</svg>')
+
+
 def shares(sizes):
     total = sum(sizes.values()) or 1
     top = sorted(sizes.items(), key=lambda kv: -kv[1])[:3]
@@ -253,14 +351,21 @@ def render_mobile(data, theme):
 
 
 def main():
-    data = demo() if "--demo" in sys.argv else fetch()
+    is_demo = "--demo" in sys.argv
+    mix_only = "--mix-only" in sys.argv
+    data = None if mix_only else (demo() if is_demo else fetch())
+    mix = dict(zip(MIX_FIELDS, (920, 8, 4, 43))) if is_demo else fetch_mix()
     os.makedirs(os.path.join(ROOT, "profile"), exist_ok=True)
     for theme, sfx in (("light", ""), ("dark", "-dark")):
-        with open(os.path.join(ROOT, "profile", f"activity{sfx}.svg"), "w") as f:
-            f.write(render(data, theme))
-        with open(os.path.join(ROOT, "profile", f"activity-m{sfx}.svg"), "w") as f:
-            f.write(render_mobile(data, theme))
-    print(json.dumps({k: v for k, v in data.items() if k != "weeks"}))
+        if data is not None:
+            with open(os.path.join(ROOT, "profile", f"activity{sfx}.svg"), "w") as f:
+                f.write(render(data, theme))
+            with open(os.path.join(ROOT, "profile", f"activity-m{sfx}.svg"), "w") as f:
+                f.write(render_mobile(data, theme))
+        for mobile, prefix in ((False, "mix"), (True, "mix-m")):
+            with open(os.path.join(ROOT, "profile", f"{prefix}{sfx}.svg"), "w") as f:
+                f.write(render_mix(mix, theme, mobile))
+    print(json.dumps({"activity": {k: v for k, v in (data or {}).items() if k != "weeks"}, "public_mix": mix}))
 
 
 if __name__ == "__main__":

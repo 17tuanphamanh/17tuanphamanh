@@ -25,6 +25,8 @@
 
 <picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="profile/activity-m-dark.svg"><source media="(max-width: 600px)" srcset="profile/activity-m.svg"><source media="(prefers-color-scheme: dark)" srcset="profile/activity-dark.svg"><img src="profile/activity.svg" width="100%" alt="GitHub activity: public commits, merged pull requests, contributions in the last year, languages and the contribution calendar. Rebuilt daily by a GitHub Action."></picture>
 
+<picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="profile/mix-m-dark.svg"><source media="(max-width: 600px)" srcset="profile/mix-m.svg"><source media="(prefers-color-scheme: dark)" srcset="profile/mix-dark.svg"><img src="profile/mix.svg" width="100%" alt="Contribution mix for public repositories in the past year: commits, code reviews, issues and pull requests. Counts and percentages are refreshed daily from GitHub."></picture>
+
 <p><a href="mailto:phamtuana160324@gmail.com"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/readme/refresh/footer-m-dark.webp"><source media="(max-width: 600px)" srcset="assets/readme/refresh/footer-m.webp"><source media="(prefers-color-scheme: dark)" srcset="assets/readme/refresh/footer-dark.webp"><img src="assets/readme/refresh/footer.webp" width="100%" alt="Open to AI/ML Engineer intern and fresher opportunities. Get in touch: phamtuana160324@gmail.com."></picture></a></p>
 
 <details>
